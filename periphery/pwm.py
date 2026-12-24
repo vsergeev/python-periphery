@@ -225,7 +225,7 @@ class PWM(object):
             raise TypeError("Invalid period type, should be int or float.")
 
         # Convert period from seconds to integer nanoseconds
-        self.period_ns = int(period * 1e9)
+        self.period_ns = int(round(period * 1e9))
 
     period = property(_get_period, _set_period)
     """Get or set the PWM's output period in seconds.
@@ -247,7 +247,7 @@ class PWM(object):
             raise ValueError("Invalid duty cycle value, should be between 0.0 and 1.0.")
 
         # Convert duty cycle from ratio to nanoseconds
-        self.duty_cycle_ns = int(duty_cycle * self._period_ns)
+        self.duty_cycle_ns = int(round(duty_cycle * self._period_ns))
 
     duty_cycle = property(_get_duty_cycle, _set_duty_cycle)
     """Get or set the PWM's output duty cycle as a ratio from 0.0 to 1.0.
