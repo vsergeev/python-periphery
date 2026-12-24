@@ -200,6 +200,10 @@ class Serial(object):
             SerialError: if an I/O or OS error occurs.
 
         """
+        # select() takes None, not a negative timeout, to block indefinitely
+        if timeout is not None and timeout < 0:
+            timeout = None
+
         data = b""
 
         while len(data) < length:

@@ -32,6 +32,21 @@ def test_arguments():
     # Everything else is fair game, although termios might not like it.
 
 
+def test_read_negative_timeout():
+    ptest()
+
+    # Pseudo-terminal, no serial port needed
+    master_fd, slave_fd = os.openpty()
+    try:
+        serial = periphery.Serial(os.ttyname(slave_fd), 115200)
+        os.write(master_fd, b"abc")
+        passert("negative timeout is a blocking read", serial.read(3, timeout=-1) == b"abc")
+        serial.close()
+    finally:
+        os.close(master_fd)
+        os.close(slave_fd)
+
+
 def test_open_close():
     ptest()
 
@@ -193,6 +208,7 @@ def test_interactive():
 if __name__ == "__main__":
     if os.environ.get("CI") == "true":
         test_arguments()
+        test_read_negative_timeout()
         sys.exit(0)
 
     if len(sys.argv) < 2:
@@ -218,6 +234,8 @@ if __name__ == "__main__":
 
     test_arguments()
     pokay("Arguments test passed.")
+    test_read_negative_timeout()
+    pokay("Negative timeout test passed.")
     test_open_close()
     pokay("Open/close test passed.")
     test_loopback()
