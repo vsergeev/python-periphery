@@ -1,5 +1,7 @@
 import os
+import shutil
 import sys
+import tempfile
 
 import periphery
 from .test import ptest, pokay, passert, AssertRaises
@@ -21,6 +23,25 @@ def test_arguments():
     with AssertRaises("invalid open types", TypeError):
         periphery.PWM(0, "foo")
 
+
+
+def test_rounding():
+    ptest()
+
+    # Channel backed by plain files, no PWM needed
+    path = tempfile.mkdtemp()
+    try:
+        pwm = periphery.PWM.__new__(periphery.PWM)
+        pwm._path, pwm._channel = path, None
+
+        pwm.frequency = 60
+        passert("period_ns is rounded", pwm.period_ns == 16666667)
+
+        pwm.period_ns = 20000000
+        pwm.duty_cycle = 0.57
+        passert("duty_cycle_ns is rounded", pwm.duty_cycle_ns == 11400000)
+    finally:
+        shutil.rmtree(path)
 
 
 def test_open_close():
@@ -171,6 +192,7 @@ def test_interactive():
 if __name__ == "__main__":
     if os.environ.get("CI") == "true":
         test_arguments()
+        test_rounding()
         sys.exit(0)
 
     if len(sys.argv) < 3:
@@ -197,6 +219,8 @@ if __name__ == "__main__":
 
     test_arguments()
     pokay("Arguments test passed.")
+    test_rounding()
+    pokay("Rounding test passed.")
     test_open_close()
     pokay("Open/close test passed.")
     test_loopback()
