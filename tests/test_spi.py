@@ -116,6 +116,19 @@ def test_loopback():
     passert("compare readback 1", msgs[0].data == list(range(32)))
     passert("compare readback 2", msgs[1].data == bytes(bytearray(range(32))))
 
+    # Try the largest message count the ioctl number can carry
+    msgs = [periphery.SPI.Message(bytes(bytearray([i & 0xff]))) for i in range(511)]
+    spi.transfer_advanced(msgs)
+    passert("compare readback of 511 messages", all(msgs[i].data == bytes(bytearray([i & 0xff])) for i in range(511)))
+
+    # Try invalid message count and delays
+    with AssertRaises("too many messages", ValueError):
+        spi.transfer_advanced([periphery.SPI.Message(b"\x00")] * 512)
+    with AssertRaises("invalid deselect delay", ValueError):
+        spi.transfer_advanced([periphery.SPI.Message(b"\x00", deselect=True, deselect_delay_us=65536)])
+    with AssertRaises("invalid word delay", ValueError):
+        spi.transfer_advanced([periphery.SPI.Message(b"\x00", word_delay_us=256)])
+
     spi.close()
 
 
