@@ -47,6 +47,8 @@ class SPI(object):
     _SPI_IOC_RD_BITS_PER_WORD = 0x80016b03
     _SPI_IOC_MESSAGE_1 = 0x40206b00
     _SPI_IOC_MAGIC = 0x6b
+    # The ioctl size field is 14 bits wide: SPI_MSGSIZE(N) in <linux/spi/spidev.h>
+    _SPI_IOC_MESSAGE_MAX = ((1 << 14) - 1) // ctypes.sizeof(_CSpiIocTransfer)
 
     _SUPPORTS_MODE32 = KERNEL_VERSION >= (3, 15)
     _SUPPORTS_WORD_DELAY = KERNEL_VERSION >= (5, 2)
@@ -215,13 +217,17 @@ class SPI(object):
         Raises:
             SPIError: if an I/O or OS error occurs.
             TypeError: if `messages` or message types are invalid.
-            ValueError: if `messages` length is zero.
+            ValueError: if `messages` length is zero or above 511, or if a
+                delay is out of range (`deselect_delay_us` 0-65535,
+                `word_delay_us` 0-255).
 
         """
         if not isinstance(messages, (list, tuple)):
             raise TypeError("Invalid messages type, should be list or tuple of SPI.Message.")
         elif len(messages) == 0:
             raise ValueError("Invalid messages, should contain at least one message.")
+        elif len(messages) > SPI._SPI_IOC_MESSAGE_MAX:
+            raise ValueError("Invalid messages, should contain at most {:d} messages.".format(SPI._SPI_IOC_MESSAGE_MAX))
         for message in messages:
             if not isinstance(message, SPI.Message):
                 raise TypeError("Invalid message type, should be SPI.Message.")
@@ -240,6 +246,10 @@ class SPI(object):
                 raise TypeError("Invalid deselect_delay_us type in message {:d}, should be integer.".format(i))
             if not isinstance(message.word_delay_us, int):
                 raise TypeError("Invalid word_delay_us type in message {:d}, should be integer.".format(i))
+            if message.deselect_delay_us < 0 or message.deselect_delay_us > 0xffff:
+                raise ValueError("Invalid deselect_delay_us in message {:d}, must be 0-65535.".format(i))
+            if message.word_delay_us < 0 or message.word_delay_us > 0xff:
+                raise ValueError("Invalid word_delay_us in message {:d}, must be 0-255.".format(i))
 
             # Convert data to bytearray (or re-use it if inplace)
             buf = message.data if inplace and isinstance(message.data, bytearray) else bytearray(message.data)
